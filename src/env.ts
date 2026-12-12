@@ -9,6 +9,9 @@ export interface Env {
   TIENDANUBE_APP_SECRET?: string;
   CREDENTIALS_ENCRYPTION_KEY?: string;
   OPERATOR_TEST_TOKEN?: string;
+  /** Optional fixed-IP egress proxy for the Tiendanube API (see src/egress.ts). */
+  TN_EGRESS_ORIGIN?: string;
+  TN_EGRESS_KEY?: string;
   DB: D1Database;
   EVENTS_QUEUE: Queue<QueueMessage>;
   [binding: string]: unknown;

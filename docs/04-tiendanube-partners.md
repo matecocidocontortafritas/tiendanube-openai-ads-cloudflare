@@ -108,6 +108,28 @@ Tiendanube define solicitudes de borrado y acceso. El proyecto incluye rutas par
 
 La entrega del informe al merchant no está automatizada. Quien opere la app debe completar ese procedimiento conforme a los requisitos vigentes.
 
+## 9. IP Allowlist (IPs permitidas)
+
+Desde el 20/12/2026 Tiendanube exige que cada app tenga su lista de IPs cargada y el bloqueo activado
+(Partners → la app → Configuración → IPs permitidas); si no, no acepta instalaciones nuevas. Con el bloqueo
+activado, una llamada a la API desde una IP fuera de la lista recibe `403` con `X-Ip-Allowlist: blocked`.
+
+Los Workers de Cloudflare no tienen IP fija y Tiendanube no acepta la IP compartida de Workers ni el ASN de
+Cloudflare. Por eso el Worker puede llamar a la API a través de un proxy propio con IP fija:
+
+- `TN_EGRESS_ORIGIN` (var): origen del proxy, por ejemplo `https://egress.example.com`. El proxy reenvía a
+  `https://api.tiendanube.com` con el mismo path y query.
+- `TN_EGRESS_KEY` (secret, 32+ caracteres): va en el header `X-Egress-Key`; el proxy lo valida y lo saca antes
+  de reenviar.
+- Sin `TN_EGRESS_ORIGIN`, las llamadas salen directo (como antes). Con la config inválida, ninguna llamada sale
+  directo: fallan con `tiendanube_egress_misconfigured` y la cola reintenta.
+- El intercambio OAuth (`www.tiendanube.com/apps/authorize/token`) no está cubierto por la allowlist y sale
+  directo. Los webhooks que manda Tiendanube tampoco cambian.
+- Un `403 blocked` nunca se reintenta (`tiendanube_ip_blocked`). Cada invocación loguea un resumen
+  `{"ipAllowlist":{...},"clientIp":...}` para verificar antes de activar el bloqueo.
+
+Código: `src/egress.ts` (`tnFetch`). Doc oficial: https://tiendanube.dev/api/guides/ip-allowlist
+
 ## Fuentes oficiales
 
 - [Autenticación](https://tiendanube.github.io/api-documentation/authentication)

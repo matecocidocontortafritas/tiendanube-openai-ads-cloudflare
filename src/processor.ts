@@ -8,6 +8,7 @@ import {
   type OpenAIEvent,
   type TiendanubeOrder,
 } from "./openai";
+import { EgressConfigError, EgressDeniedError, IpBlockedError, tnFetch } from "./egress";
 
 type Store = {
   store_id: string;
@@ -238,14 +239,19 @@ async function fetchOrder(
 ): Promise<TiendanubeOrder> {
   let response: Response;
   try {
-    response = await fetch(`https://api.tiendanube.com/2025-03/${storeId}/orders/${orderId}`, {
+    response = await tnFetch(env, `https://api.tiendanube.com/2025-03/${storeId}/orders/${orderId}`, {
       headers: {
         authorization: `Bearer ${accessToken}`,
         "user-agent": `Open AI CAPI (${env.TIENDANUBE_CONTACT_EMAIL})`,
       },
       signal: AbortSignal.timeout(8_000),
     });
-  } catch {
+  } catch (err) {
+    // Fixed-IP egress errors: 403 by IP is never retried (Tiendanube's rule); proxy key/route or config
+    // errors are ours to fix, so they retry and end in the DLQ instead of dropping the conversion.
+    if (err instanceof IpBlockedError) throw new IntegrationError("tiendanube_ip_blocked", "tiendanube", false, 403);
+    if (err instanceof EgressDeniedError) throw new IntegrationError(`tiendanube_egress_denied_${err.reason}`, "tiendanube", true);
+    if (err instanceof EgressConfigError) throw new IntegrationError("tiendanube_egress_misconfigured", "tiendanube", true);
     throw new IntegrationError("tiendanube_network_error", "tiendanube", true);
   }
   if (!response.ok) {

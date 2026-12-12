@@ -1,6 +1,7 @@
 import type { Env, QueueMessage } from "./env";
 import { json } from "./http";
 import { processQueueMessage } from "./processor";
+import { flushAllowlistStats } from "./egress";
 import { serveStorefrontPixel, serveStorefrontPixelByClient } from "./pixel";
 import {
   associateStorefrontScript,
@@ -15,8 +16,7 @@ import {
   receivePrivacyWebhook,
 } from "./tiendanube";
 
-export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+async function handleFetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
 
     if (request.method === "GET" && url.pathname === "/") {
@@ -102,11 +102,25 @@ export default {
     }
 
     return json({ error: "not_found" }, 404);
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    try {
+      return await handleFetch(request, env);
+    } finally {
+      // One summary line per invocation with the Tiendanube IP Allowlist headers (only if the API was called).
+      flushAllowlistStats();
+    }
   },
 
   async queue(batch: MessageBatch<QueueMessage>, env: Env): Promise<void> {
-    for (const message of batch.messages) {
-      await processQueueMessage(message, env);
+    try {
+      for (const message of batch.messages) {
+        await processQueueMessage(message, env);
+      }
+    } finally {
+      flushAllowlistStats();
     }
   },
 } satisfies ExportedHandler<Env, QueueMessage>;

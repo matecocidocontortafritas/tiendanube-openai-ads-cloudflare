@@ -10,4 +10,6 @@ CREDENTIALS_ENCRYPTION_KEY=replace-with-32-byte-base64-key
 OPENAI_PIXEL_ID_DEMO=replace-me
 OPENAI_CAPI_KEY_DEMO=replace-me
 OPERATOR_TEST_TOKEN=replace-me
-
+# Opcional: salida con IP fija hacia la API (IP Allowlist de Tiendanube). Sin TN_EGRESS_ORIGIN, sale directo.
+# TN_EGRESS_ORIGIN=https://egress.example.com
+# TN_EGRESS_KEY=replace-with-at-least-32-chars

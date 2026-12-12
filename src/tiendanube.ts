@@ -1,6 +1,7 @@
 import { decryptSecret, encryptSecret, sha256Hex, verifyTiendanubeHmac } from "./crypto";
 import type { Env, QueueMessage } from "./env";
 import { json, methodNotAllowed, redirect } from "./http";
+import { tnFetch } from "./egress";
 
 const STATE_COOKIE = "tn_oauth_state";
 
@@ -156,7 +157,8 @@ export async function getInstalledStorefrontScriptStatus(
     throw new Error("invalid_tiendanube_storefront_script_id");
   }
   const accessToken = await loadInstalledAccessToken(storeId, env);
-  const response = await fetch(
+  const response = await tnFetch(
+    env,
     `https://api.tiendanube.com/2025-03/${storeId}/scripts/${scriptId}`,
     {
       headers: {
@@ -422,7 +424,7 @@ async function ensureWebhook(
     "user-agent": `Open AI CAPI (${env.TIENDANUBE_CONTACT_EMAIL})`,
   };
 
-  const existingResponse = await fetch(endpoint, { headers });
+  const existingResponse = await tnFetch(env, endpoint, { headers });
   if (!existingResponse.ok) {
     console.error(
       JSON.stringify({
@@ -438,7 +440,8 @@ async function ensureWebhook(
   const existing = (await existingResponse.json()) as Array<{ event?: string; url?: string }>;
   if (existing.some((webhook) => webhook.event === event && webhook.url === webhookUrl)) return;
 
-  const createResponse = await fetch(
+  const createResponse = await tnFetch(
+    env,
     `https://api.tiendanube.com/2025-03/${storeId}/webhooks`,
     {
       method: "POST",
@@ -471,7 +474,7 @@ async function ensureStorefrontScriptAssociation(
   }
 
   const queryParams = JSON.stringify({ worker: env.PUBLIC_BASE_URL });
-  const response = await fetch(`https://api.tiendanube.com/2025-03/${storeId}/scripts`, {
+  const response = await tnFetch(env, `https://api.tiendanube.com/2025-03/${storeId}/scripts`, {
     method: "POST",
     headers: {
       authorization: `Bearer ${accessToken}`,
@@ -483,7 +486,8 @@ async function ensureStorefrontScriptAssociation(
   });
 
   if (response.status === 409) {
-    const refreshResponse = await fetch(
+    const refreshResponse = await tnFetch(
+      env,
       `https://api.tiendanube.com/2025-03/${storeId}/scripts/${scriptId}`,
       {
         method: "PUT",
